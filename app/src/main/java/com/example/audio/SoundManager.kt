@@ -1,0 +1,147 @@
+package com.example.audio
+
+import android.content.Context
+import android.media.AudioAttributes
+import android.media.SoundPool
+import com.example.R
+
+class SoundManager(context: Context? = null) {
+    var isSoundEnabled: Boolean = true
+
+    private var soundPool: SoundPool? = null
+
+    private var soundIdWhack: Int = 0
+    private var soundIdStreak: Int = 0
+    private var soundIdBomb: Int = 0
+    private var soundIdLifeLost: Int = 0
+    private var soundIdPop: Int = 0
+    private var soundIdPeek: Int = 0
+    private var soundIdDraw: Int = 0
+    private var soundIdVictory: Int = 0
+
+    init {
+        if (context != null) {
+            try {
+                val audioAttributes = AudioAttributes.Builder()
+                    .setUsage(AudioAttributes.USAGE_GAME)
+                    .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                    .build()
+
+                soundPool = SoundPool.Builder()
+                    .setMaxStreams(8)
+                    .setAudioAttributes(audioAttributes)
+                    .build()
+
+                soundIdWhack = soundPool?.load(context, R.raw.snd_whack, 1) ?: 0
+                soundIdStreak = soundPool?.load(context, R.raw.snd_streak, 1) ?: 0
+                soundIdBomb = soundPool?.load(context, R.raw.snd_bomb, 1) ?: 0
+                soundIdLifeLost = soundPool?.load(context, R.raw.snd_life_lost, 1) ?: 0
+                soundIdPop = soundPool?.load(context, R.raw.snd_pop, 1) ?: 0
+                soundIdPeek = soundPool?.load(context, R.raw.snd_peek, 1) ?: 0
+                soundIdDraw = soundPool?.load(context, R.raw.snd_draw, 1) ?: 0
+                soundIdVictory = soundPool?.load(context, R.raw.snd_victory, 1) ?: 0
+            } catch (_: Exception) {
+                // Graceful fallback if audio device unavailable
+            }
+        }
+    }
+
+    private fun play(soundId: Int, rate: Float = 1.0f, volume: Float = 1.0f) {
+        if (!isSoundEnabled || soundPool == null || soundId == 0) return
+        try {
+            soundPool?.play(soundId, volume, volume, 1, 0, rate.coerceIn(0.5f, 2.0f))
+        } catch (_: Exception) {
+            // Audio error ignored safely
+        }
+    }
+
+    // 1. Successful card whack
+    fun playWhack() {
+        play(soundIdWhack, rate = 1.0f, volume = 0.95f)
+    }
+
+    // 2. Combo chain hits (pitch scales with streak level)
+    fun playStreak(streakLevel: Int) {
+        // Pitch steps up musically with each consecutive combo hit
+        val rate = 1.0f + ((streakLevel - 1).coerceAtMost(8) * 0.12f)
+        play(soundIdStreak, rate = rate, volume = 1.0f)
+    }
+
+    // 3. Bomb detonation (heavy explosive blast)
+    fun playExplosion() {
+        play(soundIdBomb, rate = 1.0f, volume = 1.0f)
+    }
+
+    // 4. Loss of life (metallic deflection & crack)
+    fun playHeartLost() {
+        play(soundIdLifeLost, rate = 1.0f, volume = 1.0f)
+    }
+
+    // 5. Gaining a life upon clearing a peak
+    fun playHeartGained() {
+        play(soundIdVictory, rate = 1.4f, volume = 0.9f)
+    }
+
+    // 6. Mole pop-up cue
+    fun playMolePop() {
+        play(soundIdPop, rate = 1.0f, volume = 0.8f)
+    }
+
+    // 7. Periscope Peek power-up
+    fun playPeek() {
+        play(soundIdPeek, rate = 1.0f, volume = 0.9f)
+    }
+
+    // 8. Stock card draw / flip
+    fun playCardDraw() {
+        play(soundIdDraw, rate = 1.0f, volume = 0.7f)
+    }
+
+    // 9. Mismatch / Deflection
+    fun playMismatch() {
+        play(soundIdLifeLost, rate = 1.25f, volume = 0.85f)
+    }
+
+    // 10. Joker Wild activation
+    fun playJokerWild() {
+        play(soundIdStreak, rate = 1.5f, volume = 1.0f)
+    }
+
+    // 11. Golden Mole Bonus
+    fun playGoldenBonus() {
+        play(soundIdVictory, rate = 1.25f, volume = 1.0f)
+    }
+
+    // 12. Peak Cleared Fanfare
+    fun playPeakCleared() {
+        play(soundIdVictory, rate = 1.1f, volume = 1.0f)
+    }
+
+    // 13. Game Victory
+    fun playVictory() {
+        play(soundIdVictory, rate = 1.0f, volume = 1.0f)
+    }
+
+    // 14. Hint chime
+    fun playHint() {
+        play(soundIdPeek, rate = 1.4f, volume = 0.95f)
+    }
+
+    // 15. Daily Mission Completed fanfare
+    fun playMissionCompleted() {
+        play(soundIdVictory, rate = 1.35f, volume = 1.0f)
+    }
+
+    // 16. Coin Reward jingle
+    fun playCoinReward() {
+        play(soundIdStreak, rate = 1.6f, volume = 0.95f)
+    }
+
+    fun release() {
+        try {
+            soundPool?.release()
+            soundPool = null
+        } catch (_: Exception) {
+        }
+    }
+}

@@ -1,0 +1,5 @@
+<resources>
+    <string name="app_name">Whack-A-Peak</string>
+    <string name="game_title">Whack-A-Peak Solitaire</string>
+    <string name="tap_to_whack">Whack matching cards!</string>
+</resources>

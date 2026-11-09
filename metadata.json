@@ -1,0 +1,6 @@
+{
+  "name": "Whack-A-Peak",
+  "description": "Tri-Peak Solitaire game featuring whack-a-mole card selection mechanics, pop-up animated moles, combo streaks, and special Joker & Bomb cards!",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
