@@ -1,12 +1,17 @@
 package com.example.ui.components
 
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -32,10 +37,16 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.scale
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -64,49 +75,94 @@ fun PersistentStatsOverlay(
     isTimerRunning: Boolean,
     modifier: Modifier = Modifier
 ) {
-    val infiniteTransition = rememberInfiniteTransition(label = "stats_overlay_anim")
-
-    // Pulsing heartbeat animation when player is down to 1 life
-    val heartPulse by infiniteTransition.animateFloat(
-        initialValue = 1.0f,
-        targetValue = if (lives <= 1) 1.22f else 1.04f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(if (lives <= 1) 450 else 900, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "heart_pulse"
-    )
-
-    // Pulsing streak flame animation when streak >= 2
-    val flamePulse by infiniteTransition.animateFloat(
-        initialValue = 1.0f,
-        targetValue = if (streak >= 2) 1.15f else 1.0f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(500, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "flame_pulse"
-    )
-
-    // Urgent low timer pulse
-    val timerUrgentPulse by infiniteTransition.animateFloat(
-        initialValue = 1.0f,
-        targetValue = if (isTimerRunning && timeRemaining <= 30) 1.1f else 1.0f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(400, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "timer_pulse"
-    )
-
     val streakMultiplier = streak.coerceAtMost(10)
-    val isStreakActive = streak >= 2
+    val glowSpec = remember(streak) { computeComboEnergyGlow(streak) }
+    val isStreakActive = glowSpec.isActive
     val isLowTime = isTimerRunning && timeRemaining <= 30
     val isLowLives = lives <= 1
+
+    val animatedPrimaryGlow by animateColorAsState(
+        targetValue = if (glowSpec.isActive) glowSpec.primaryGlowColor else Color.Transparent,
+        animationSpec = tween(durationMillis = 320),
+        label = "combo_primary_glow"
+    )
+    val animatedSecondaryGlow by animateColorAsState(
+        targetValue = if (glowSpec.isActive) glowSpec.secondaryGlowColor else Color.Transparent,
+        animationSpec = tween(durationMillis = 320),
+        label = "combo_secondary_glow"
+    )
+
+    val heartPulse = if (isLowLives) {
+        val t = rememberInfiniteTransition(label = "stats_heart_anim")
+        val v by t.animateFloat(
+            initialValue = 1.0f,
+            targetValue = 1.22f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(450, easing = FastOutSlowInEasing),
+                repeatMode = RepeatMode.Reverse
+            ),
+            label = "heart_pulse"
+        )
+        v
+    } else 1.0f
+
+    val energyPulsePhase = if (glowSpec.isActive) {
+        val t = rememberInfiniteTransition(label = "stats_energy_glow_anim")
+        val v by t.animateFloat(
+            initialValue = 0f,
+            targetValue = 1f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(glowSpec.pulseDurationMs, easing = FastOutSlowInEasing),
+                repeatMode = RepeatMode.Reverse
+            ),
+            label = "energy_pulse_phase"
+        )
+        v
+    } else 0f
+
+    val glowAlpha = if (glowSpec.isActive) {
+        glowSpec.minGlowAlpha + (glowSpec.maxGlowAlpha - glowSpec.minGlowAlpha) * energyPulsePhase
+    } else {
+        0f
+    }
+    val flamePulse = if (glowSpec.isActive) {
+        1.0f + ((glowSpec.pulseScalePeak - 1.0f) * energyPulsePhase)
+    } else {
+        1.0f
+    }
+
+    val milestonePopScale = remember { Animatable(1.0f) }
+    LaunchedEffect(streak) {
+        if (streak == 5 || streak == 10) {
+            milestonePopScale.snapTo(if (streak == 10) 1.36f else 1.24f)
+            milestonePopScale.animateTo(
+                targetValue = 1.0f,
+                animationSpec = spring(
+                    dampingRatio = Spring.DampingRatioLowBouncy,
+                    stiffness = Spring.StiffnessMediumLow
+                )
+            )
+        }
+    }
+
+    val timerUrgentPulse = if (isLowTime) {
+        val t = rememberInfiniteTransition(label = "stats_timer_anim")
+        val v by t.animateFloat(
+            initialValue = 1.0f,
+            targetValue = 1.1f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(400, easing = FastOutSlowInEasing),
+                repeatMode = RepeatMode.Reverse
+            ),
+            label = "timer_pulse"
+        )
+        v
+    } else 1.0f
 
     Box(
         modifier = modifier
             .fillMaxWidth()
+            .graphicsLayer { clip = false }
             .clip(RoundedCornerShape(18.dp))
             .background(
                 Brush.verticalGradient(
@@ -119,7 +175,7 @@ fun PersistentStatsOverlay(
             .border(
                 width = if (isStreakActive || isLowTime || isLowLives) 1.5.dp else 1.dp,
                 brush = when {
-                    isStreakActive -> Brush.horizontalGradient(listOf(BombOrange, GoldAccent))
+                    isStreakActive -> Brush.horizontalGradient(listOf(animatedPrimaryGlow, animatedSecondaryGlow))
                     isLowTime -> Brush.horizontalGradient(listOf(BombOrange, Color.Red))
                     isLowLives -> Brush.horizontalGradient(listOf(SuitRed, BombOrange))
                     else -> Brush.horizontalGradient(listOf(MeadowGrassGreen.copy(alpha = 0.6f), GoldAccent.copy(alpha = 0.4f)))
@@ -130,7 +186,9 @@ fun PersistentStatsOverlay(
             .testTag("persistent_stats_overlay")
     ) {
         Row(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier
+                .fillMaxWidth()
+                .graphicsLayer { clip = false },
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -216,31 +274,90 @@ fun PersistentStatsOverlay(
 
             Spacer(modifier = Modifier.width(6.dp))
 
-            // 2. STAT BLOCK 2: Current Combo Streak Multiplier
+            // 2. STAT BLOCK 2: Current Combo Streak Multiplier with Dynamic Pulsating Energy Glow
             Box(
                 modifier = Modifier
                     .weight(1.15f)
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(
-                        if (isStreakActive) {
-                            Brush.horizontalGradient(
-                                listOf(
-                                    Color(0x44E65100),
-                                    Color(0x44FF8F00)
-                                )
-                            )
+                    .graphicsLayer { clip = false }
+                    .scale(milestonePopScale.value)
+                    .then(
+                        if (glowSpec.isActive) {
+                            Modifier
+                                .testTag("overlay_streak_energy_glow")
+                                .semantics {
+                                    contentDescription =
+                                        "Combo ${streakMultiplier}x energy glow tier ${glowSpec.hueTier} brightness ${(glowSpec.intensityFraction * 100).toInt()}%"
+                                }
+                                .drawBehind {
+                                    val spreadPx = glowSpec.auraSpreadDp.dp.toPx() * (0.85f + 0.35f * energyPulsePhase)
+                                    val center = Offset(size.width / 2f, size.height / 2f)
+                                    val radius = (maxOf(size.width, size.height) * 0.62f) + spreadPx
+                                    drawCircle(
+                                        brush = Brush.radialGradient(
+                                            colors = listOf(
+                                                animatedSecondaryGlow.copy(alpha = (glowAlpha * 0.72f).coerceIn(0f, 0.95f)),
+                                                animatedPrimaryGlow.copy(alpha = (glowAlpha * 0.45f).coerceIn(0f, 0.85f)),
+                                                Color.Transparent
+                                            ),
+                                            center = center,
+                                            radius = radius
+                                        ),
+                                        radius = radius,
+                                        center = center
+                                    )
+                                    drawRoundRect(
+                                        brush = Brush.horizontalGradient(
+                                            listOf(
+                                                animatedPrimaryGlow.copy(alpha = (glowAlpha * 0.55f).coerceIn(0f, 0.9f)),
+                                                animatedSecondaryGlow.copy(alpha = (glowAlpha * 0.65f).coerceIn(0f, 0.9f))
+                                            )
+                                        ),
+                                        topLeft = Offset(-spreadPx * 0.35f, -spreadPx * 0.25f),
+                                        size = androidx.compose.ui.geometry.Size(
+                                            width = size.width + (spreadPx * 0.7f),
+                                            height = size.height + (spreadPx * 0.5f)
+                                        ),
+                                        cornerRadius = CornerRadius(16.dp.toPx(), 16.dp.toPx())
+                                    )
+                                }
                         } else {
-                            Brush.linearGradient(listOf(Color(0x22000000), Color(0x22000000)))
+                            Modifier
                         }
                     )
-                    .border(
-                        1.dp,
-                        if (isStreakActive) GoldAccent else Color(0x33FFFFFF),
-                        RoundedCornerShape(12.dp)
-                    )
-                    .padding(horizontal = 6.dp, vertical = 5.dp)
-                    .testTag("overlay_streak_multiplier_section")
             ) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(
+                            if (isStreakActive) {
+                                Brush.horizontalGradient(
+                                    listOf(
+                                        animatedPrimaryGlow.copy(alpha = (0.20f + glowSpec.intensityFraction * 0.34f).coerceIn(0.2f, 0.65f)),
+                                        animatedSecondaryGlow.copy(alpha = (0.18f + glowSpec.intensityFraction * 0.36f).coerceIn(0.18f, 0.68f))
+                                    )
+                                )
+                            } else {
+                                Brush.linearGradient(listOf(Color(0x22000000), Color(0x22000000)))
+                            }
+                        )
+                        .border(
+                            width = if (isStreakActive) glowSpec.borderWidthDp.dp else 1.dp,
+                            brush = if (isStreakActive) {
+                                Brush.horizontalGradient(
+                                    listOf(
+                                        animatedPrimaryGlow.copy(alpha = (0.65f + 0.35f * energyPulsePhase).coerceIn(0.6f, 1f)),
+                                        animatedSecondaryGlow.copy(alpha = (0.70f + 0.30f * energyPulsePhase).coerceIn(0.65f, 1f))
+                                    )
+                                )
+                            } else {
+                                Brush.linearGradient(listOf(Color(0x33FFFFFF), Color(0x33FFFFFF)))
+                            },
+                            shape = RoundedCornerShape(12.dp)
+                        )
+                        .padding(horizontal = 6.dp, vertical = 5.dp)
+                        .testTag("overlay_streak_multiplier_section")
+                ) {
                 Column(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalAlignment = Alignment.CenterHorizontally
@@ -251,7 +368,7 @@ fun PersistentStatsOverlay(
                     ) {
                         if (isStreakActive) {
                             Text(
-                                text = "🔥",
+                                text = if (glowSpec.hueTier >= 4) "⚡" else "🔥",
                                 fontSize = 12.sp,
                                 modifier = Modifier.scale(flamePulse)
                             )
@@ -259,7 +376,7 @@ fun PersistentStatsOverlay(
                         }
                         Text(
                             text = if (isStreakActive) "COMBO STREAK" else "MULTIPLIER",
-                            color = if (isStreakActive) GoldAccent else Color(0xFFA5D6A7),
+                            color = if (isStreakActive) animatedSecondaryGlow else Color(0xFFA5D6A7),
                             fontSize = 9.sp,
                             fontWeight = FontWeight.Bold,
                             letterSpacing = 0.5.sp
@@ -274,7 +391,7 @@ fun PersistentStatsOverlay(
                     ) {
                         Text(
                             text = if (isStreakActive) "${streakMultiplier}x" else "1x",
-                            color = if (isStreakActive) GoldAccent else Color.White,
+                            color = if (isStreakActive) Color.White else Color.White,
                             fontSize = 15.sp,
                             fontWeight = FontWeight.Black,
                             modifier = Modifier
@@ -284,26 +401,27 @@ fun PersistentStatsOverlay(
                         if (isStreakActive) {
                             Spacer(modifier = Modifier.width(4.dp))
                             Text(
-                                text = "ACTIVE",
+                                text = if (glowSpec.hueTier >= 4) "SURGE" else "ACTIVE",
                                 color = Color.White,
                                 fontSize = 8.sp,
                                 fontWeight = FontWeight.Black,
                                 modifier = Modifier
                                     .clip(RoundedCornerShape(4.dp))
-                                    .background(BombOrange)
-                                    .padding(horizontal = 3.dp, vertical = 1.dp)
+                                    .background(animatedPrimaryGlow.copy(alpha = 0.92f))
+                                    .padding(horizontal = 4.dp, vertical = 1.dp)
                             )
                         }
                     }
 
                     Text(
                         text = if (isStreakActive) "+${(streakMultiplier - 1) * 100}% SCORE BOOST" else "Chain cards to boost",
-                        color = if (isStreakActive) Color(0xFFFFD54F) else Color(0xFF81C784),
+                        color = if (isStreakActive) animatedSecondaryGlow else Color(0xFF81C784),
                         fontSize = 8.sp,
                         fontWeight = if (isStreakActive) FontWeight.Bold else FontWeight.Normal,
                         textAlign = TextAlign.Center,
                         maxLines = 1
                     )
+                }
                 }
             }
 

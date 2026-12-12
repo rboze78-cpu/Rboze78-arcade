@@ -26,11 +26,13 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.EmojiEvents
 import androidx.compose.material.icons.filled.LocalFireDepartment
 import androidx.compose.material.icons.filled.Star
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -62,6 +64,7 @@ import java.util.Locale
 fun DailyChallengeCalendarDialog(
     dailyChallengeManager: DailyChallengeManager,
     onStartDailyChallenge: () -> Unit,
+    onChallengeFriend: (() -> Unit)? = null,
     onDismiss: () -> Unit
 ) {
     val completedDates = remember { dailyChallengeManager.getCompletedDates() }
@@ -499,6 +502,28 @@ fun DailyChallengeCalendarDialog(
                         fontSize = 14.sp,
                         fontWeight = FontWeight.Black
                     )
+                }
+
+                if (onChallengeFriend != null) {
+                    Spacer(modifier = Modifier.height(8.dp))
+                    OutlinedButton(
+                        onClick = {
+                            onDismiss()
+                            onChallengeFriend()
+                        },
+                        border = BorderStroke(1.2.dp, Color(0xFF80D8FF)),
+                        colors = ButtonDefaults.outlinedButtonColors(contentColor = Color(0xFF80D8FF)),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(48.dp)
+                            .testTag("challenge_friend_from_calendar_button")
+                    ) {
+                        Text(
+                            text = "⚔️ CHALLENGE A FRIEND (SHARE LINK)",
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Black
+                        )
+                    }
                 }
 
                 Spacer(modifier = Modifier.height(6.dp))

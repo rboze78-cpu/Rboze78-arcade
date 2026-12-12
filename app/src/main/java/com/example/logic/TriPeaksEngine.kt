@@ -114,8 +114,17 @@ object TriPeaksEngine {
 
     // Deals cards and introduces special Joker and Bomb cards based on game mode
     fun dealNewGame(mode: GameMode): DealResult {
+        return dealWithRandom(mode, kotlin.random.Random.Default)
+    }
+
+    // Deterministic deal for Daily Challenges and Friend Challenges sharing the exact same seed
+    fun dealSeededGame(mode: GameMode, seed: Long): DealResult {
+        return dealWithRandom(mode, kotlin.random.Random(seed))
+    }
+
+    private fun dealWithRandom(mode: GameMode, random: kotlin.random.Random): DealResult {
         val fullDeck = generateFullDeck()
-        fullDeck.shuffle()
+        fullDeck.shuffle(random)
 
         // 28 cards for tableau
         val tableauCards = fullDeck.subList(0, TABLEAU_SIZE).toMutableList()
@@ -126,58 +135,58 @@ object TriPeaksEngine {
         when (mode) {
             GameMode.CLASSIC -> {
                 // 1 Joker and 1 Bomb in tableau (Row 1 or Row 2 where uncovering is rewarding)
-                val tableauSpecialSlots = listOf(4, 7, 10, 13, 16).shuffled()
+                val tableauSpecialSlots = listOf(4, 7, 10, 13, 16).shuffled(random)
                 tableauCards[tableauSpecialSlots[0]] = tableauCards[tableauSpecialSlots[0]].copy(specialType = SpecialCardType.JOKER)
                 tableauCards[tableauSpecialSlots[1]] = tableauCards[tableauSpecialSlots[1]].copy(specialType = SpecialCardType.BOMB)
 
                 // 1 Joker and 1 Bomb in the Stock Pile
-                val stockSpecialSlots = (1 until remaining.size).shuffled()
+                val stockSpecialSlots = (1 until remaining.size).shuffled(random)
                 remaining[stockSpecialSlots[0]] = remaining[stockSpecialSlots[0]].copy(specialType = SpecialCardType.JOKER)
                 remaining[stockSpecialSlots[1]] = remaining[stockSpecialSlots[1]].copy(specialType = SpecialCardType.BOMB)
                 remaining[stockSpecialSlots[2]] = remaining[stockSpecialSlots[2]].copy(specialType = SpecialCardType.GOLDEN_MOLE)
             }
             GameMode.BURROW_BLAST -> {
                 // Extra Bombs and Jokers!
-                val tableauSpecialSlots = listOf(3, 6, 8, 11, 14, 17, 21, 24).shuffled()
+                val tableauSpecialSlots = listOf(3, 6, 8, 11, 14, 17, 21, 24).shuffled(random)
                 tableauCards[tableauSpecialSlots[0]] = tableauCards[tableauSpecialSlots[0]].copy(specialType = SpecialCardType.BOMB)
                 tableauCards[tableauSpecialSlots[1]] = tableauCards[tableauSpecialSlots[1]].copy(specialType = SpecialCardType.BOMB)
                 tableauCards[tableauSpecialSlots[2]] = tableauCards[tableauSpecialSlots[2]].copy(specialType = SpecialCardType.JOKER)
                 tableauCards[tableauSpecialSlots[3]] = tableauCards[tableauSpecialSlots[3]].copy(specialType = SpecialCardType.GOLDEN_MOLE)
 
-                val stockSpecialSlots = (1 until remaining.size).shuffled()
+                val stockSpecialSlots = (1 until remaining.size).shuffled(random)
                 remaining[stockSpecialSlots[0]] = remaining[stockSpecialSlots[0]].copy(specialType = SpecialCardType.BOMB)
                 remaining[stockSpecialSlots[1]] = remaining[stockSpecialSlots[1]].copy(specialType = SpecialCardType.JOKER)
                 remaining[stockSpecialSlots[2]] = remaining[stockSpecialSlots[2]].copy(specialType = SpecialCardType.BOMB)
             }
             GameMode.ARCADE_RUSH -> {
-                val tableauSpecialSlots = listOf(4, 9, 12, 15, 20, 25).shuffled()
+                val tableauSpecialSlots = listOf(4, 9, 12, 15, 20, 25).shuffled(random)
                 tableauCards[tableauSpecialSlots[0]] = tableauCards[tableauSpecialSlots[0]].copy(specialType = SpecialCardType.JOKER)
                 tableauCards[tableauSpecialSlots[1]] = tableauCards[tableauSpecialSlots[1]].copy(specialType = SpecialCardType.BOMB)
                 tableauCards[tableauSpecialSlots[2]] = tableauCards[tableauSpecialSlots[2]].copy(specialType = SpecialCardType.GOLDEN_MOLE)
 
-                val stockSpecialSlots = (1 until remaining.size).shuffled()
+                val stockSpecialSlots = (1 until remaining.size).shuffled(random)
                 remaining[stockSpecialSlots[0]] = remaining[stockSpecialSlots[0]].copy(specialType = SpecialCardType.JOKER)
                 remaining[stockSpecialSlots[1]] = remaining[stockSpecialSlots[1]].copy(specialType = SpecialCardType.GOLDEN_MOLE)
             }
             GameMode.DAILY_CHALLENGE -> {
-                val tableauSpecialSlots = listOf(3, 7, 11, 15, 19, 23).shuffled()
+                val tableauSpecialSlots = listOf(3, 7, 11, 15, 19, 23).shuffled(random)
                 tableauCards[tableauSpecialSlots[0]] = tableauCards[tableauSpecialSlots[0]].copy(specialType = SpecialCardType.JOKER)
                 tableauCards[tableauSpecialSlots[1]] = tableauCards[tableauSpecialSlots[1]].copy(specialType = SpecialCardType.BOMB)
                 tableauCards[tableauSpecialSlots[2]] = tableauCards[tableauSpecialSlots[2]].copy(specialType = SpecialCardType.GOLDEN_MOLE)
 
-                val stockSpecialSlots = (1 until remaining.size).shuffled()
+                val stockSpecialSlots = (1 until remaining.size).shuffled(random)
                 remaining[stockSpecialSlots[0]] = remaining[stockSpecialSlots[0]].copy(specialType = SpecialCardType.JOKER)
                 remaining[stockSpecialSlots[1]] = remaining[stockSpecialSlots[1]].copy(specialType = SpecialCardType.BOMB)
                 remaining[stockSpecialSlots[2]] = remaining[stockSpecialSlots[2]].copy(specialType = SpecialCardType.GOLDEN_MOLE)
             }
             GameMode.BOSS_RUSH -> {
-                val tableauSpecialSlots = listOf(3, 7, 10, 14, 17, 22).shuffled()
+                val tableauSpecialSlots = listOf(3, 7, 10, 14, 17, 22).shuffled(random)
                 tableauCards[tableauSpecialSlots[0]] = tableauCards[tableauSpecialSlots[0]].copy(specialType = SpecialCardType.BOMB)
                 tableauCards[tableauSpecialSlots[1]] = tableauCards[tableauSpecialSlots[1]].copy(specialType = SpecialCardType.JOKER)
                 tableauCards[tableauSpecialSlots[2]] = tableauCards[tableauSpecialSlots[2]].copy(specialType = SpecialCardType.GOLDEN_MOLE)
                 tableauCards[tableauSpecialSlots[3]] = tableauCards[tableauSpecialSlots[3]].copy(specialType = SpecialCardType.BOMB)
 
-                val stockSpecialSlots = (1 until remaining.size).shuffled()
+                val stockSpecialSlots = (1 until remaining.size).shuffled(random)
                 remaining[stockSpecialSlots[0]] = remaining[stockSpecialSlots[0]].copy(specialType = SpecialCardType.JOKER)
                 remaining[stockSpecialSlots[1]] = remaining[stockSpecialSlots[1]].copy(specialType = SpecialCardType.BOMB)
                 remaining[stockSpecialSlots[2]] = remaining[stockSpecialSlots[2]].copy(specialType = SpecialCardType.GOLDEN_MOLE)
@@ -222,7 +231,7 @@ object TriPeaksEngine {
         if (card.isRemoved) return false
         val coveringIndices = card.coveredByIndices
         if (coveringIndices.isEmpty()) return true
-        return coveringIndices.all { tableau[it].isRemoved }
+        return coveringIndices.all { it in tableau.indices && tableau[it].isRemoved }
     }
 
     // Find cards within explosion radius of a detonated Bomb card
@@ -231,12 +240,14 @@ object TriPeaksEngine {
         val blastList = mutableSetOf<Int>()
 
         // Direct cards this bomb was covering or covered by that are not removed
-        bombCard.coveringIndices.filter { !tableau[it].isRemoved }.forEach { blastList.add(it) }
-        bombCard.coveredByIndices.filter { !tableau[it].isRemoved }.forEach { blastList.add(it) }
+        bombCard.coveringIndices.filter { it in tableau.indices && !tableau[it].isRemoved }.forEach { blastList.add(it) }
+        bombCard.coveredByIndices.filter { it in tableau.indices && !tableau[it].isRemoved }.forEach { blastList.add(it) }
 
-        // Left and right neighbors in the same row
-        val sameRowCards = tableau.filter { it.row == bombCard.row && !it.isRemoved && it.id != bombCard.id }
-        sameRowCards.filter { kotlin.math.abs(it.col - bombCard.col) <= 1 }.forEach { blastList.add(it.id) }
+        // Left and right neighbors in the same row (using tableau indices)
+        tableau.indices.filter { idx ->
+            val other = tableau[idx]
+            idx != bombIndex && other.row == bombCard.row && !other.isRemoved && kotlin.math.abs(other.col - bombCard.col) <= 1
+        }.forEach { blastList.add(it) }
 
         // Limit to max 3 adjacent cards to keep gameplay balanced and fun
         return blastList.take(3)
@@ -250,7 +261,7 @@ object TriPeaksEngine {
             2 -> listOf(2, 7, 8, 15, 16, 17)
             else -> emptyList()
         }
-        return peakCardIndices.all { tableau[it].isRemoved }
+        return peakCardIndices.all { it in tableau.indices && tableau[it].isRemoved }
     }
 
     // Check if entire board is cleared (Victory!)

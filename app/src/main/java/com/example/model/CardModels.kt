@@ -91,11 +91,16 @@ data class GameCard(
     // Animation flags
     val isPoppedUp: Boolean = true,
     val isDazed: Boolean = false,
-    val isExploding: Boolean = false
+    val isExploding: Boolean = false,
+    // Boss Rush King Digsby Mechanics
+    val isLockedByBoss: Boolean = false,
+    val isTelegraphed: Boolean = false
 ) {
     val isSpecial: Boolean get() = specialType != SpecialCardType.NONE
 
     fun canMatchWith(wasteCard: GameCard?): Boolean {
+        // Locked cards are chained by the Mole King and cannot be whacked until freed
+        if (this.isLockedByBoss) return false
         if (wasteCard == null) return true
         // Joker matches everything
         if (this.specialType == SpecialCardType.JOKER) return true

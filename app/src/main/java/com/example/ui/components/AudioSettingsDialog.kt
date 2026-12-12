@@ -1,5 +1,6 @@
 package com.example.ui.components
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -24,6 +25,8 @@ import androidx.compose.material.icons.filled.MusicOff
 import androidx.compose.material.icons.filled.Vibration
 import androidx.compose.material.icons.filled.VolumeMute
 import androidx.compose.material.icons.filled.VolumeUp
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Slider
@@ -56,11 +59,14 @@ fun AudioSettingsDialog(
     musicVolume: Float,
     currentTrack: MusicTrack,
     isSoundEnabled: Boolean,
+    soundVolume: Float = 1.0f,
     isHapticsEnabled: Boolean,
     onToggleMusic: () -> Unit,
     onChangeMusicVolume: (Float) -> Unit,
     onSelectMusicTrack: (MusicTrack) -> Unit,
     onToggleSound: () -> Unit,
+    onChangeSoundVolume: (Float) -> Unit = {},
+    onTestSound: () -> Unit = {},
     onToggleHaptics: () -> Unit,
     onDismiss: () -> Unit
 ) {
@@ -341,6 +347,73 @@ fun AudioSettingsDialog(
                                 ),
                                 modifier = Modifier.testTag("sound_effects_switch")
                             )
+                        }
+
+                        AnimatedVisibility(visible = isSoundEnabled) {
+                            Column(modifier = Modifier.fillMaxWidth()) {
+                                Spacer(modifier = Modifier.height(10.dp))
+
+                                // Sound Volume Slider Row
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Icon(
+                                        imageVector = if (soundVolume > 0f) Icons.Default.VolumeUp else Icons.Default.VolumeMute,
+                                        contentDescription = "SFX Volume",
+                                        tint = MeadowGrassGreen,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                    Spacer(modifier = Modifier.width(8.dp))
+                                    Slider(
+                                        value = soundVolume,
+                                        onValueChange = { onChangeSoundVolume(it) },
+                                        valueRange = 0f..1f,
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .testTag("sound_volume_slider"),
+                                        colors = SliderDefaults.colors(
+                                            thumbColor = MeadowGrassGreen,
+                                            activeTrackColor = MeadowGrassGreen,
+                                            inactiveTrackColor = Color(0x33FFFFFF)
+                                        )
+                                    )
+                                    Spacer(modifier = Modifier.width(8.dp))
+                                    Text(
+                                        text = "${(soundVolume * 100).toInt()}%",
+                                        color = MeadowGrassGreen,
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.Black,
+                                        modifier = Modifier.width(38.dp)
+                                    )
+                                }
+
+                                Spacer(modifier = Modifier.height(8.dp))
+
+                                Button(
+                                    onClick = onTestSound,
+                                    colors = ButtonDefaults.buttonColors(containerColor = Color(0x332E7D32)),
+                                    border = androidx.compose.foundation.BorderStroke(1.dp, MeadowGrassGreen),
+                                    shape = RoundedCornerShape(12.dp),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .testTag("test_sound_button")
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.VolumeUp,
+                                        contentDescription = "Test Sound",
+                                        tint = Color.White,
+                                        modifier = Modifier.size(15.dp)
+                                    )
+                                    Spacer(modifier = Modifier.width(6.dp))
+                                    Text(
+                                        text = "AUDITION SOUND EFFECT 🔊",
+                                        color = Color.White,
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                }
+                            }
                         }
 
                         Spacer(modifier = Modifier.height(10.dp))

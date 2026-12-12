@@ -1,0 +1,235 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.matches('^[a-zA-Z0-9_\\-]+$') && id.size() > 0 && id.size() <= 128;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidStringList(listVal, maxItems) {
+      return listVal is list &&
+             listVal.size() <= maxItems &&
+             (listVal.size() == 0 || (listVal[0] is string && listVal[0].size() > 0 && listVal[0].size() <= 64));
+    }
+
+    function isValidUserProfile(data) {
+      return data.userId is string && data.userId.size() > 0 && data.userId.size() <= 128 &&
+             data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 50 &&
+             data.coins is int && data.coins >= 0 &&
+             (!('wildCards' in data) || (data.wildCards is int && data.wildCards >= 0)) &&
+             (!('undoTokens' in data) || (data.undoTokens is int && data.undoTokens >= 0)) &&
+             (!('peekTokens' in data) || (data.peekTokens is int && data.peekTokens >= 0)) &&
+             (!('highScore' in data) || (data.highScore is int && data.highScore >= 0)) &&
+             (!('bossesDefeated' in data) || (data.bossesDefeated is int && data.bossesDefeated >= 0)) &&
+             (!('selectedAvatar' in data) || (data.selectedAvatar is string && data.selectedAvatar.size() >= 1 && data.selectedAvatar.size() <= 16)) &&
+             (!('equippedMoleSkin' in data) || (data.equippedMoleSkin is string && data.equippedMoleSkin.size() >= 1 && data.equippedMoleSkin.size() <= 50)) &&
+             (!('unlockedMoleSkins' in data) || isValidStringList(data.unlockedMoleSkins, 25)) &&
+             (!('equippedCardDeck' in data) || (data.equippedCardDeck is string && data.equippedCardDeck.size() >= 1 && data.equippedCardDeck.size() <= 50)) &&
+             (!('unlockedCardDecks' in data) || isValidStringList(data.unlockedCardDecks, 25)) &&
+             (!('completedDailyDates' in data) || isValidStringList(data.completedDailyDates, 1000)) &&
+             (!('bestDailyStreak' in data) || (data.bestDailyStreak is int && data.bestDailyStreak >= 0)) &&
+             (!('unlockedTrophyIds' in data) || isValidStringList(data.unlockedTrophyIds, 50)) &&
+             (!('lifetimeMolesWhacked' in data) || (data.lifetimeMolesWhacked is int && data.lifetimeMolesWhacked >= 0)) &&
+             (!('lifetimeScore' in data) || (data.lifetimeScore is int && data.lifetimeScore >= 0)) &&
+             (!('bestMaxStreak' in data) || (data.bestMaxStreak is int && data.bestMaxStreak >= 0)) &&
+             (!('lifetimeBombsDetonated' in data) || (data.lifetimeBombsDetonated is int && data.lifetimeBombsDetonated >= 0)) &&
+             (!('unlockedAchievementIds' in data) || isValidStringList(data.unlockedAchievementIds, 50)) &&
+             (!('claimedAchievementIds' in data) || isValidStringList(data.claimedAchievementIds, 50)) &&
+             (!('dailyMissionLogDate' in data) || (data.dailyMissionLogDate is string && (data.dailyMissionLogDate == '' || data.dailyMissionLogDate.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')))) &&
+             (!('dailyMissionLogEntries' in data) || isValidStringList(data.dailyMissionLogEntries, 5)) &&
+             data.createdAt is timestamp && data.createdAt <= request.time + duration.value(5, 'm') &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time + duration.value(5, 'm');
+    }
+
+    function isValidLeaderboardRecord(data) {
+      return data.userId is string && data.userId == request.auth.uid &&
+             data.playerName is string && data.playerName.size() >= 1 && data.playerName.size() <= 50 &&
+             data.score is int && data.score >= 0 &&
+             data.difficulty is string && data.difficulty in ['EASY', 'MEDIUM', 'HARD'] &&
+             data.gameMode is string && data.gameMode in ['CLASSIC', 'ARCADE_RUSH', 'BURROW_BLAST', 'BOSS_RUSH', 'DAILY_CHALLENGE'] &&
+             (!('maxStreak' in data) || (data.maxStreak is int && data.maxStreak >= 0)) &&
+             (!('molesWhacked' in data) || (data.molesWhacked is int && data.molesWhacked >= 0)) &&
+             (!('isVictory' in data) || data.isVictory is bool) &&
+             (!('starsEarned' in data) || (data.starsEarned is int && data.starsEarned >= 0 && data.starsEarned <= 3)) &&
+             (!('moleSkin' in data) || (data.moleSkin is string && data.moleSkin.size() <= 50)) &&
+             data.createdAt is timestamp && data.createdAt <= request.time + duration.value(5, 'm');
+    }
+
+    function isValidChallengeCode(code) {
+      return code is string && code.matches('^PEAK-[A-Z0-9]{4,12}$');
+    }
+
+    function isValidFriendChallenge(data) {
+      return isValidChallengeCode(data.challengeCode) &&
+             data.creatorUserId is string && data.creatorUserId.size() > 0 && data.creatorUserId.size() <= 128 &&
+             data.creatorName is string && data.creatorName.size() >= 1 && data.creatorName.size() <= 50 &&
+             (!('creatorAvatar' in data) || (data.creatorAvatar is string && data.creatorAvatar.size() >= 1 && data.creatorAvatar.size() <= 16)) &&
+             data.layoutSeed is int && data.layoutSeed >= 1 &&
+             data.layoutName is string && data.layoutName.size() >= 1 && data.layoutName.size() <= 80 &&
+             data.dailyDate is string && data.dailyDate.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$') &&
+             data.difficulty is string && data.difficulty in ['EASY', 'MEDIUM', 'HARD'] &&
+             data.targetScore is int && data.targetScore >= 0 &&
+             data.createdAt is timestamp && data.createdAt <= request.time + duration.value(5, 'm') &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time + duration.value(5, 'm');
+    }
+
+    function isValidFriendChallengeAttempt(data) {
+      return data.userId is string && data.userId == request.auth.uid &&
+             isValidChallengeCode(data.challengeCode) &&
+             data.playerName is string && data.playerName.size() >= 1 && data.playerName.size() <= 50 &&
+             (!('playerAvatar' in data) || (data.playerAvatar is string && data.playerAvatar.size() >= 1 && data.playerAvatar.size() <= 16)) &&
+             data.score is int && data.score >= 0 &&
+             data.isVictory is bool &&
+             data.beatTarget is bool &&
+             data.starsEarned is int && data.starsEarned >= 0 && data.starsEarned <= 3 &&
+             data.createdAt is timestamp && data.createdAt <= request.time + duration.value(5, 'm') &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time + duration.value(5, 'm');
+    }
+
+    // User profile: only the owner can read/write their own document
+    match /users/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow list: if isSignedIn() && resource.data.userId == request.auth.uid;
+
+      allow create: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().keys().hasAll(['userId', 'displayName', 'coins', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly([
+                         'userId', 'displayName', 'coins', 'wildCards', 'undoTokens', 'peekTokens',
+                         'highScore', 'bossesDefeated', 'selectedAvatar', 'equippedMoleSkin',
+                         'unlockedMoleSkins', 'equippedCardDeck', 'unlockedCardDecks',
+                         'completedDailyDates', 'bestDailyStreak', 'unlockedTrophyIds',
+                         'lifetimeMolesWhacked', 'lifetimeScore', 'bestMaxStreak',
+                         'lifetimeBombsDetonated', 'unlockedAchievementIds', 'claimedAchievementIds',
+                         'dailyMissionLogDate', 'dailyMissionLogEntries',
+                         'createdAt', 'updatedAt'
+                       ]) &&
+                       isValidUserProfile(incoming());
+
+      allow update: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       isValidUserProfile(incoming()) &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'displayName', 'coins', 'wildCards', 'undoTokens', 'peekTokens',
+                         'highScore', 'bossesDefeated', 'selectedAvatar', 'equippedMoleSkin',
+                         'unlockedMoleSkins', 'equippedCardDeck', 'unlockedCardDecks',
+                         'completedDailyDates', 'bestDailyStreak', 'unlockedTrophyIds',
+                         'lifetimeMolesWhacked', 'lifetimeScore', 'bestMaxStreak',
+                         'lifetimeBombsDetonated', 'unlockedAchievementIds', 'claimedAchievementIds',
+                         'dailyMissionLogDate', 'dailyMissionLogEntries',
+                         'updatedAt'
+                       ]);
+
+      allow delete: if isOwner(userId) && isValidId(userId);
+    }
+
+    // Leaderboard submissions: any authenticated user can read; users can submit their own records
+    match /leaderboard/{recordId} {
+      allow get, list: if isSignedIn();
+
+      allow create: if isSignedIn() &&
+                       isValidId(recordId) &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().keys().hasAll(['userId', 'playerName', 'score', 'difficulty', 'gameMode', 'createdAt']) &&
+                       incoming().keys().hasOnly(['userId', 'playerName', 'score', 'difficulty', 'gameMode', 'maxStreak', 'molesWhacked', 'isVictory', 'starsEarned', 'moleSkin', 'createdAt']) &&
+                       isValidLeaderboardRecord(incoming());
+
+      allow update: if false;
+      allow delete: if isSignedIn() && existing().userId == request.auth.uid;
+    }
+
+    // Shared Daily Challenge duels: signed-in users can read; creator owns challenge metadata
+    match /friendChallenges/{challengeCode} {
+      allow get, list: if isSignedIn();
+
+      allow create: if isSignedIn() &&
+                       isValidId(challengeCode) &&
+                       incoming().challengeCode == challengeCode &&
+                       incoming().creatorUserId == request.auth.uid &&
+                       incoming().keys().hasAll([
+                         'challengeCode', 'creatorUserId', 'creatorName', 'layoutSeed',
+                         'layoutName', 'dailyDate', 'difficulty', 'targetScore', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'challengeCode', 'creatorUserId', 'creatorName', 'creatorAvatar', 'layoutSeed',
+                         'layoutName', 'dailyDate', 'difficulty', 'targetScore', 'createdAt', 'updatedAt'
+                       ]) &&
+                       isValidFriendChallenge(incoming());
+
+      allow update: if isSignedIn() &&
+                       isValidId(challengeCode) &&
+                       existing().creatorUserId == request.auth.uid &&
+                       incoming().creatorUserId == existing().creatorUserId &&
+                       incoming().challengeCode == existing().challengeCode &&
+                       incoming().layoutSeed == existing().layoutSeed &&
+                       incoming().layoutName == existing().layoutName &&
+                       incoming().dailyDate == existing().dailyDate &&
+                       incoming().difficulty == existing().difficulty &&
+                       incoming().createdAt == existing().createdAt &&
+                       isValidFriendChallenge(incoming()) &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'creatorName', 'creatorAvatar', 'targetScore', 'updatedAt'
+                       ]);
+
+      allow delete: if isSignedIn() && existing().creatorUserId == request.auth.uid;
+
+      // Attempts subcollection: each friend writes strictly to their own {attemptUserId} doc
+      match /attempts/{attemptUserId} {
+        allow get, list: if isSignedIn();
+
+        allow create: if isOwner(attemptUserId) &&
+                         isValidId(challengeCode) &&
+                         isValidId(attemptUserId) &&
+                         exists(/databases/$(database)/documents/friendChallenges/$(challengeCode)) &&
+                         incoming().userId == request.auth.uid &&
+                         incoming().challengeCode == challengeCode &&
+                         incoming().keys().hasAll([
+                           'userId', 'challengeCode', 'playerName', 'score',
+                           'isVictory', 'beatTarget', 'starsEarned', 'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'challengeCode', 'playerName', 'playerAvatar', 'score',
+                           'isVictory', 'beatTarget', 'starsEarned', 'createdAt', 'updatedAt'
+                         ]) &&
+                         isValidFriendChallengeAttempt(incoming());
+
+        allow update: if isOwner(attemptUserId) &&
+                         isValidId(challengeCode) &&
+                         isValidId(attemptUserId) &&
+                         exists(/databases/$(database)/documents/friendChallenges/$(challengeCode)) &&
+                         incoming().userId == existing().userId &&
+                         incoming().challengeCode == existing().challengeCode &&
+                         incoming().createdAt == existing().createdAt &&
+                         isValidFriendChallengeAttempt(incoming()) &&
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'playerName', 'playerAvatar', 'score', 'isVictory', 'beatTarget', 'starsEarned', 'updatedAt'
+                         ]);
+
+        allow delete: if isOwner(attemptUserId) && isValidId(attemptUserId);
+      }
+    }
+  }
+}

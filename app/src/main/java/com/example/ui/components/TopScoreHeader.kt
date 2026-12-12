@@ -1,11 +1,19 @@
 package com.example.ui.components
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -16,15 +24,19 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AccountCircle
 import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.EmojiEvents
 import androidx.compose.material.icons.filled.HelpOutline
 import androidx.compose.material.icons.filled.LocalFireDepartment
+import androidx.compose.material.icons.filled.MovieCreation
 import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.MusicOff
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.SportsEsports
 import androidx.compose.material.icons.filled.Timer
 import androidx.compose.material.icons.filled.Vibration
@@ -34,9 +46,12 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
@@ -45,6 +60,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.model.Difficulty
 import com.example.model.GameMode
+import com.example.model.TimeOfDayTheme
+import com.example.model.WeatherCycleMode
 import com.example.ui.theme.BombOrange
 import com.example.ui.theme.BurrowDirtDark
 import com.example.ui.theme.GoldAccent
@@ -68,9 +85,13 @@ fun TopScoreHeader(
     isMusicEnabled: Boolean = true,
     playerCoins: Int = 0,
     unclaimedMissionsCount: Int = 0,
+    unclaimedAchievementsCount: Int = 0,
+    weatherTheme: TimeOfDayTheme = TimeOfDayTheme.MORNING,
+    weatherCycleMode: WeatherCycleMode = WeatherCycleMode.AUTO_CYCLE,
     onToggleSound: () -> Unit,
     onToggleHaptics: () -> Unit,
     onOpenAudioSettings: () -> Unit = {},
+    onOpenSettings: () -> Unit = onOpenAudioSettings,
     onOpenRules: () -> Unit,
     onOpenModes: () -> Unit,
     onOpenDifficulty: () -> Unit,
@@ -78,6 +99,14 @@ fun TopScoreHeader(
     onOpenCalendar: () -> Unit,
     onOpenMissions: () -> Unit = {},
     onOpenShop: () -> Unit = {},
+    onOpenProfile: () -> Unit = {},
+    onOpenGeminiChat: () -> Unit = {},
+    onOpenVideoStudio: () -> Unit = {},
+    canSpinLuckyWheel: Boolean = false,
+    onOpenLuckySpin: () -> Unit = {},
+    onOpenFriendChallenge: () -> Unit = {},
+    playerAvatar: String = "👑",
+    isGuestMode: Boolean = false,
     modifier: Modifier = Modifier
 ) {
     Column(
@@ -181,8 +210,109 @@ fun TopScoreHeader(
                 }
             }
 
-            // Quick controls: shop, missions, calendar, high scores, sound, vibration, help
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            // Quick controls: profile, video studio, AI chat, shop, missions, calendar, high scores, sound, vibration, help
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier
+                    .weight(1f, fill = false)
+                    .horizontalScroll(rememberScrollState())
+            ) {
+                Box {
+                    IconButton(
+                        onClick = onOpenProfile,
+                        modifier = Modifier.size(34.dp).testTag("player_profile_button")
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(28.dp)
+                                .clip(CircleShape)
+                                .background(Color(0x33000000))
+                                .border(1.dp, GoldAccent.copy(alpha = 0.8f), CircleShape),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = playerAvatar,
+                                fontSize = 15.sp
+                            )
+                        }
+                    }
+                    if (unclaimedAchievementsCount > 0) {
+                        Box(
+                            modifier = Modifier
+                                .align(Alignment.TopEnd)
+                                .clip(CircleShape)
+                                .background(BombOrange)
+                                .padding(horizontal = 4.dp, vertical = 1.dp)
+                                .testTag("profile_unclaimed_badge")
+                        ) {
+                            Text(
+                                text = "$unclaimedAchievementsCount",
+                                color = Color.White,
+                                fontSize = 8.sp,
+                                fontWeight = FontWeight.Black
+                            )
+                        }
+                    } else if (isGuestMode) {
+                        Box(
+                            modifier = Modifier
+                                .align(Alignment.BottomCenter)
+                                .clip(RoundedCornerShape(4.dp))
+                                .background(Color(0xEE5D4037))
+                                .border(0.75.dp, GoldAccent, RoundedCornerShape(4.dp))
+                                .padding(horizontal = 3.dp, vertical = 0.5.dp)
+                                .testTag("top_bar_guest_badge")
+                        ) {
+                            Text(
+                                text = "GUEST",
+                                color = GoldAccent,
+                                fontSize = 6.5.sp,
+                                fontWeight = FontWeight.Black
+                            )
+                        }
+                    }
+                }
+
+                IconButton(
+                    onClick = onOpenVideoStudio,
+                    modifier = Modifier.size(34.dp).testTag("video_studio_button")
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(28.dp)
+                            .clip(CircleShape)
+                            .background(Color(0x44FFB300))
+                            .border(1.dp, GoldAccent, CircleShape),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.MovieCreation,
+                            contentDescription = "Open Video Animator Studio",
+                            tint = GoldAccent,
+                            modifier = Modifier.size(16.dp)
+                        )
+                    }
+                }
+
+                IconButton(
+                    onClick = onOpenGeminiChat,
+                    modifier = Modifier.size(34.dp).testTag("gemini_chat_button")
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(28.dp)
+                            .clip(CircleShape)
+                            .background(
+                                Brush.linearGradient(
+                                    listOf(GoldAccent, MeadowGrassGreen)
+                                )
+                            )
+                            .border(1.dp, GoldAccent, CircleShape),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text("✨", fontSize = 14.sp)
+                    }
+                }
+
                 IconButton(
                     onClick = onOpenShop,
                     modifier = Modifier.size(34.dp).testTag("shop_button")
@@ -215,6 +345,39 @@ fun TopScoreHeader(
                     }
                 }
 
+                Box {
+                    IconButton(
+                        onClick = onOpenLuckySpin,
+                        modifier = Modifier.size(34.dp).testTag("lucky_spin_header_button")
+                    ) {
+                        Text("🎡", fontSize = 16.sp)
+                    }
+                    if (canSpinLuckyWheel) {
+                        Box(
+                            modifier = Modifier
+                                .align(Alignment.TopEnd)
+                                .clip(CircleShape)
+                                .background(Color(0xFF00E676))
+                                .padding(horizontal = 4.dp, vertical = 1.dp)
+                                .testTag("lucky_spin_ready_badge")
+                        ) {
+                            Text(
+                                text = "1",
+                                color = Color(0xFF051F0D),
+                                fontSize = 8.sp,
+                                fontWeight = FontWeight.Black
+                            )
+                        }
+                    }
+                }
+
+                IconButton(
+                    onClick = onOpenFriendChallenge,
+                    modifier = Modifier.size(34.dp).testTag("friend_challenge_header_button")
+                ) {
+                    Text("⚔️", fontSize = 15.sp)
+                }
+
                 IconButton(
                     onClick = onOpenCalendar,
                     modifier = Modifier.size(34.dp).testTag("calendar_button")
@@ -241,13 +404,25 @@ fun TopScoreHeader(
 
                 IconButton(
                     onClick = onOpenAudioSettings,
-                    modifier = Modifier.size(34.dp).testTag("music_settings_button")
+                    modifier = Modifier.size(34.dp).testTag("audio_settings_button")
                 ) {
                     Icon(
                         imageVector = if (isMusicEnabled) Icons.Default.MusicNote else Icons.Default.MusicOff,
-                        contentDescription = "Background Music & Volume Settings",
+                        contentDescription = "Audio & Music Settings",
                         tint = if (isMusicEnabled) GoldAccent else Color.Gray,
-                        modifier = Modifier.size(18.dp)
+                        modifier = Modifier.size(19.dp)
+                    )
+                }
+
+                IconButton(
+                    onClick = onOpenSettings,
+                    modifier = Modifier.size(34.dp).testTag("settings_button")
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Settings,
+                        contentDescription = "Game Settings",
+                        tint = GoldAccent,
+                        modifier = Modifier.size(19.dp)
                     )
                 }
 
@@ -313,6 +488,42 @@ fun TopScoreHeader(
                     Text(
                         text = if (isFull) "❤️" else "🖤",
                         fontSize = 13.sp
+                    )
+                }
+            }
+
+            // Compact HUD Weather Badge (tap to adjust time-of-day in Settings)
+            Row(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(Color(0x440B1F14))
+                    .border(
+                        width = 1.dp,
+                        color = GoldAccent.copy(alpha = 0.45f),
+                        shape = RoundedCornerShape(10.dp)
+                    )
+                    .clickable { onOpenSettings() }
+                    .padding(horizontal = 8.dp, vertical = 4.dp)
+                    .testTag("hud_weather_badge"),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                Text(
+                    text = weatherTheme.iconEmoji,
+                    fontSize = 12.sp
+                )
+                Text(
+                    text = weatherTheme.hudBadgeLabel.uppercase(),
+                    color = Color(0xFFE8F5E9),
+                    fontSize = 10.sp,
+                    fontWeight = FontWeight.Bold
+                )
+                if (weatherCycleMode == WeatherCycleMode.AUTO_CYCLE) {
+                    Box(
+                        modifier = Modifier
+                            .size(5.dp)
+                            .clip(CircleShape)
+                            .background(GoldAccent)
                     )
                 }
             }
@@ -424,21 +635,68 @@ fun TopScoreHeader(
                 }
             }
 
-            // Streak combo flame pill
+            // Streak combo flame pill with dynamic pulsating Energy Glow
             AnimatedVisibility(
                 visible = streak > 1,
                 enter = fadeIn(),
                 exit = fadeOut()
             ) {
+                val glowSpec = computeComboEnergyGlow(streak)
+                val primaryGlow by animateColorAsState(
+                    targetValue = if (glowSpec.isActive) glowSpec.primaryGlowColor else BombOrange,
+                    animationSpec = tween(300),
+                    label = "header_combo_primary_glow"
+                )
+                val secondaryGlow by animateColorAsState(
+                    targetValue = if (glowSpec.isActive) glowSpec.secondaryGlowColor else GoldAccent,
+                    animationSpec = tween(300),
+                    label = "header_combo_secondary_glow"
+                )
+                val headerPulseTransition = rememberInfiniteTransition(label = "header_combo_pulse")
+                val pulsePhase by headerPulseTransition.animateFloat(
+                    initialValue = 0f,
+                    targetValue = 1f,
+                    animationSpec = infiniteRepeatable(
+                        animation = tween(glowSpec.pulseDurationMs, easing = FastOutSlowInEasing),
+                        repeatMode = RepeatMode.Reverse
+                    ),
+                    label = "header_combo_alpha_phase"
+                )
+                val glowAlpha = glowSpec.minGlowAlpha +
+                    (glowSpec.maxGlowAlpha - glowSpec.minGlowAlpha) * pulsePhase
+
                 Row(
                     modifier = Modifier
+                        .drawBehind {
+                            val haloRadius = (size.maxDimension * 0.7f) +
+                                (glowSpec.auraSpreadDp.dp.toPx() * (0.7f + 0.4f * pulsePhase))
+                            drawCircle(
+                                brush = Brush.radialGradient(
+                                    colors = listOf(
+                                        secondaryGlow.copy(alpha = (glowAlpha * 0.7f).coerceIn(0f, 0.9f)),
+                                        primaryGlow.copy(alpha = (glowAlpha * 0.35f).coerceIn(0f, 0.7f)),
+                                        Color.Transparent
+                                    ),
+                                    center = Offset(size.width / 2f, size.height / 2f),
+                                    radius = haloRadius
+                                ),
+                                radius = haloRadius,
+                                center = Offset(size.width / 2f, size.height / 2f)
+                            )
+                        }
                         .clip(RoundedCornerShape(12.dp))
                         .background(
                             Brush.horizontalGradient(
-                                listOf(BombOrange, GoldAccent)
+                                listOf(primaryGlow, secondaryGlow)
                             )
                         )
-                        .padding(horizontal = 8.dp, vertical = 3.dp),
+                        .border(
+                            width = 1.dp,
+                            color = Color.White.copy(alpha = (0.35f + 0.5f * glowSpec.intensityFraction).coerceIn(0.3f, 0.95f)),
+                            shape = RoundedCornerShape(12.dp)
+                        )
+                        .padding(horizontal = 8.dp, vertical = 3.dp)
+                        .testTag("top_header_combo_pill"),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Icon(

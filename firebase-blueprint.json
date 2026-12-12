@@ -1,0 +1,314 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "User profile with coins, inventory, cosmetics, equipped gear, avatar, trophies, and cumulative game stats",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Authenticated user ID matching document ID and auth.uid"
+        },
+        "displayName": {
+          "type": "string",
+          "description": "Player display name"
+        },
+        "coins": {
+          "type": "integer",
+          "description": "Total earned coins stockpile"
+        },
+        "wildCards": {
+          "type": "integer",
+          "description": "Stored wild card power-ups"
+        },
+        "undoTokens": {
+          "type": "integer",
+          "description": "Stored undo move tokens"
+        },
+        "peekTokens": {
+          "type": "integer",
+          "description": "Stored peek cards tokens"
+        },
+        "highScore": {
+          "type": "integer",
+          "description": "All-time personal high score"
+        },
+        "bossesDefeated": {
+          "type": "integer",
+          "description": "Number of Boss Rush encounters cleared"
+        },
+        "selectedAvatar": {
+          "type": "string",
+          "description": "Currently selected player profile avatar emoji"
+        },
+        "equippedMoleSkin": {
+          "type": "string",
+          "description": "Currently equipped cosmetic mole skin ID"
+        },
+        "unlockedMoleSkins": {
+          "type": "array",
+          "description": "List of unlocked cosmetic mole skin IDs"
+        },
+        "equippedCardDeck": {
+          "type": "string",
+          "description": "Currently equipped cosmetic card deck theme ID"
+        },
+        "unlockedCardDecks": {
+          "type": "array",
+          "description": "List of unlocked cosmetic card deck theme IDs"
+        },
+        "completedDailyDates": {
+          "type": "array",
+          "description": "ISO yyyy-MM-dd dates of completed Daily Challenges"
+        },
+        "bestDailyStreak": {
+          "type": "integer",
+          "description": "Highest Daily Challenge completion streak achieved"
+        },
+        "unlockedTrophyIds": {
+          "type": "array",
+          "description": "Persistent list of unlocked trophy milestone IDs"
+        },
+        "lifetimeMolesWhacked": {
+          "type": "integer",
+          "description": "Cumulative moles whacked across all sessions"
+        },
+        "lifetimeScore": {
+          "type": "integer",
+          "description": "Cumulative lifetime score earned across all sessions (drives Millionaire milestone)"
+        },
+        "bestMaxStreak": {
+          "type": "integer",
+          "description": "Highest single-run combo streak achieved across all sessions"
+        },
+        "lifetimeBombsDetonated": {
+          "type": "integer",
+          "description": "Cumulative Bomb Moles detonated across all sessions"
+        },
+        "unlockedAchievementIds": {
+          "type": "array",
+          "description": "Persistent union list of unlocked achievement badge IDs"
+        },
+        "claimedAchievementIds": {
+          "type": "array",
+          "description": "Persistent union list of achievement badge IDs whose coin reward has been claimed"
+        },
+        "dailyMissionLogDate": {
+          "type": "string",
+          "description": "ISO yyyy-MM-dd calendar date of the active Daily Mission Log"
+        },
+        "dailyMissionLogEntries": {
+          "type": "array",
+          "description": "Compact serialized entries (taskId|progress|claimed) for the 3 Daily Mission Log tasks"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Account registration timestamp (client writes FieldValue.serverTimestamp())"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Last profile update timestamp (client writes FieldValue.serverTimestamp())"
+        }
+      },
+      "required": ["userId", "displayName", "coins", "createdAt", "updatedAt"]
+    },
+    "LeaderboardRecord": {
+      "title": "LeaderboardRecord",
+      "description": "Global high score record for the Tri-Peaks leaderboard",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "User ID of the player who set the record"
+        },
+        "playerName": {
+          "type": "string",
+          "description": "Display name of the player"
+        },
+        "score": {
+          "type": "integer",
+          "description": "Score achieved in session"
+        },
+        "difficulty": {
+          "type": "string",
+          "description": "Difficulty level (EASY, MEDIUM, HARD)"
+        },
+        "gameMode": {
+          "type": "string",
+          "description": "Game mode (CLASSIC, ARCADE_RUSH, BURROW_BLAST, BOSS_RUSH, DAILY_CHALLENGE)"
+        },
+        "maxStreak": {
+          "type": "integer",
+          "description": "Max combo streak achieved"
+        },
+        "molesWhacked": {
+          "type": "integer",
+          "description": "Total moles whacked in session"
+        },
+        "isVictory": {
+          "type": "boolean",
+          "description": "Whether the run was won"
+        },
+        "starsEarned": {
+          "type": "integer",
+          "description": "Stars earned (0 to 3)"
+        },
+        "moleSkin": {
+          "type": "string",
+          "description": "Equipped cosmetic mole skin during the match"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Timestamp when record was established (client writes FieldValue.serverTimestamp())"
+        }
+      },
+      "required": ["userId", "playerName", "score", "difficulty", "gameMode", "createdAt"]
+    },
+    "FriendChallenge": {
+      "title": "FriendChallenge",
+      "description": "Shareable Daily Challenge duel linking a deterministic layout seed and challenger target score",
+      "type": "object",
+      "properties": {
+        "challengeCode": {
+          "type": "string",
+          "description": "Shareable code matching document ID (e.g., PEAK-4F8A2C)"
+        },
+        "creatorUserId": {
+          "type": "string",
+          "description": "Authenticated UID of the player who created the challenge"
+        },
+        "creatorName": {
+          "type": "string",
+          "description": "Display name of the challenger"
+        },
+        "creatorAvatar": {
+          "type": "string",
+          "description": "Avatar emoji of the challenger"
+        },
+        "layoutSeed": {
+          "type": "integer",
+          "description": "Deterministic positive seed driving card deal and special slots"
+        },
+        "layoutName": {
+          "type": "string",
+          "description": "Themed Daily Challenge layout title"
+        },
+        "dailyDate": {
+          "type": "string",
+          "description": "ISO yyyy-MM-dd date associated with the Daily Challenge layout"
+        },
+        "difficulty": {
+          "type": "string",
+          "description": "Difficulty level (EASY, MEDIUM, HARD)"
+        },
+        "targetScore": {
+          "type": "integer",
+          "description": "Score to beat for friends accepting this challenge"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Timestamp when challenge was created (client writes FieldValue.serverTimestamp())"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Timestamp when target score was last updated (client writes FieldValue.serverTimestamp())"
+        }
+      },
+      "required": [
+        "challengeCode",
+        "creatorUserId",
+        "creatorName",
+        "layoutSeed",
+        "layoutName",
+        "dailyDate",
+        "difficulty",
+        "targetScore",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "FriendChallengeAttempt": {
+      "title": "FriendChallengeAttempt",
+      "description": "A friend's score submission for a shared Daily Challenge duel",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Authenticated UID of the friend attempting the challenge"
+        },
+        "challengeCode": {
+          "type": "string",
+          "description": "Parent FriendChallenge code"
+        },
+        "playerName": {
+          "type": "string",
+          "description": "Display name of the attempting player"
+        },
+        "playerAvatar": {
+          "type": "string",
+          "description": "Avatar emoji of the attempting player"
+        },
+        "score": {
+          "type": "integer",
+          "description": "Best score achieved by this player on this challenge"
+        },
+        "isVictory": {
+          "type": "boolean",
+          "description": "Whether the player cleared all three peaks"
+        },
+        "beatTarget": {
+          "type": "boolean",
+          "description": "Whether the player met or exceeded the targetScore"
+        },
+        "starsEarned": {
+          "type": "integer",
+          "description": "Stars earned (0 to 3)"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Initial attempt timestamp (client writes FieldValue.serverTimestamp())"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Latest attempt timestamp (client writes FieldValue.serverTimestamp())"
+        }
+      },
+      "required": [
+        "userId",
+        "challengeCode",
+        "playerName",
+        "score",
+        "isVictory",
+        "beatTarget",
+        "starsEarned",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": "UserProfile",
+      "description": "Stores individual user profile, power-up inventory, cosmetics, trophies, and statistics"
+    },
+    "/leaderboard/{recordId}": {
+      "schema": "LeaderboardRecord",
+      "description": "Global leaderboard submissions viewable by all players and submitted by authenticated users"
+    },
+    "/friendChallenges/{challengeCode}": {
+      "schema": "FriendChallenge",
+      "description": "Shared deterministic Daily Challenge duels with target score"
+    },
+    "/friendChallenges/{challengeCode}/attempts/{attemptUserId}": {
+      "schema": "FriendChallengeAttempt",
+      "description": "Per-player attempt results competing against a shared FriendChallenge target score"
+    }
+  }
+}

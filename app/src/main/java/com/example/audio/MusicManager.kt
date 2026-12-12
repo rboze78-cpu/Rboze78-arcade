@@ -54,8 +54,9 @@ class MusicManager(private val context: Context? = null) {
     var currentTrack: MusicTrack = MusicTrack.NONE
         private set
 
+    @Volatile
     private var activePlayer: MediaPlayer? = null
-    private val scope = CoroutineScope(Dispatchers.Main)
+    private val scope = CoroutineScope(Dispatchers.IO)
     private var transitionJob: Job? = null
 
     companion object {
@@ -65,7 +66,7 @@ class MusicManager(private val context: Context? = null) {
     }
 
     /**
-     * Plays the specified soundtrack with a smooth volume crossfade transition.
+     * Plays the specified soundtrack with a smooth volume crossfade transition off the Main thread.
      */
     fun playTrack(track: MusicTrack, fadeDurationMs: Long = 300L) {
         if (currentTrack == track && activePlayer?.isPlaying == true) {
@@ -82,25 +83,30 @@ class MusicManager(private val context: Context? = null) {
         transitionJob?.cancel()
         transitionJob = scope.launch {
             try {
-                // 1. Fade out current active player
+                // 1. Fade out current active player off the Main thread
                 val oldPlayer = activePlayer
-                if (oldPlayer != null && oldPlayer.isPlaying) {
-                    val fadeSteps = 5
-                    val stepDelay = (fadeDurationMs / 2) / fadeSteps
-                    for (step in fadeSteps downTo 1) {
-                        val v = (step.toFloat() / fadeSteps) * musicVolume
-                        try {
-                            oldPlayer.setVolume(v, v)
-                        } catch (_: Exception) {}
-                        delay(stepDelay)
-                    }
+                activePlayer = null
+                if (oldPlayer != null) {
                     try {
-                        oldPlayer.stop()
+                        if (oldPlayer.isPlaying) {
+                            val fadeSteps = 5
+                            val stepDelay = (fadeDurationMs / 2) / fadeSteps
+                            for (step in fadeSteps downTo 1) {
+                                val v = (step.toFloat() / fadeSteps) * musicVolume
+                                try {
+                                    oldPlayer.setVolume(v, v)
+                                } catch (_: Exception) {}
+                                delay(stepDelay)
+                            }
+                            oldPlayer.stop()
+                        }
+                    } catch (_: Exception) {}
+                    try {
                         oldPlayer.release()
                     } catch (_: Exception) {}
                 }
 
-                // 2. Instantiate and prepare new player
+                // 2. Instantiate and prepare new player asynchronously on Dispatchers.IO
                 if (track.rawResId != 0) {
                     val newPlayer = MediaPlayer.create(context, track.rawResId) ?: return@launch
                     newPlayer.isLooping = true

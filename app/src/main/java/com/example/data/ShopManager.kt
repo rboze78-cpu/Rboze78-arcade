@@ -227,12 +227,187 @@ class ShopManager(context: Context) {
         return false
     }
 
-    fun resetInventoryForTesting() {
+    private val KEY_UNLOCKED_DECKS = "unlocked_card_decks_set"
+    private val KEY_EQUIPPED_DECK = "equipped_card_deck_id"
+
+    fun getUnlockedDecks(): Set<String> {
+        val defaultSet = setOf(com.example.model.CardDeckTheme.WOODLAND_NATURAL.id)
+        return prefs.getStringSet(KEY_UNLOCKED_DECKS, defaultSet) ?: defaultSet
+    }
+
+    fun isDeckUnlocked(deckId: String): Boolean {
+        if (deckId == com.example.model.CardDeckTheme.WOODLAND_NATURAL.id) return true
+        return getUnlockedDecks().contains(deckId)
+    }
+
+    fun getEquippedDeck(): com.example.model.CardDeckTheme {
+        val storedId = prefs.getString(KEY_EQUIPPED_DECK, com.example.model.CardDeckTheme.WOODLAND_NATURAL.id)
+        return com.example.model.CardDeckTheme.values().firstOrNull { it.id == storedId }
+            ?: com.example.model.CardDeckTheme.WOODLAND_NATURAL
+    }
+
+    fun equipDeck(deck: com.example.model.CardDeckTheme): Boolean {
+        if (isDeckUnlocked(deck.id)) {
+            prefs.edit().putString(KEY_EQUIPPED_DECK, deck.id).apply()
+            return true
+        }
+        return false
+    }
+
+    fun purchaseDeck(deck: com.example.model.CardDeckTheme): Boolean {
+        if (isDeckUnlocked(deck.id)) {
+            equipDeck(deck)
+            return true
+        }
+        if (spendCoins(deck.costCoins)) {
+            val updated = getUnlockedDecks().toMutableSet()
+            updated.add(deck.id)
+            prefs.edit()
+                .putStringSet(KEY_UNLOCKED_DECKS, updated)
+                .putString(KEY_EQUIPPED_DECK, deck.id)
+                .apply()
+            return true
+        }
+        return false
+    }
+
+    fun unlockAllDecks() {
+        val allDeckIds = com.example.model.CardDeckTheme.values().map { it.id }.toSet()
+        prefs.edit().putStringSet(KEY_UNLOCKED_DECKS, allDeckIds).apply()
+    }
+
+    private val KEY_UNLOCKED_MOLE_SKINS = "unlocked_mole_skins_set"
+    private val KEY_EQUIPPED_MOLE_SKIN = "equipped_mole_skin_id"
+
+    fun getUnlockedMoleSkins(): Set<String> {
+        val defaultSet = setOf(com.example.model.MoleSkin.CLASSIC.id)
+        return prefs.getStringSet(KEY_UNLOCKED_MOLE_SKINS, defaultSet) ?: defaultSet
+    }
+
+    fun isMoleSkinUnlocked(skinId: String): Boolean {
+        if (skinId == com.example.model.MoleSkin.CLASSIC.id) return true
+        return getUnlockedMoleSkins().contains(skinId)
+    }
+
+    fun getEquippedMoleSkin(): com.example.model.MoleSkin {
+        val storedId = prefs.getString(KEY_EQUIPPED_MOLE_SKIN, com.example.model.MoleSkin.CLASSIC.id)
+        return com.example.model.MoleSkin.fromId(storedId ?: com.example.model.MoleSkin.CLASSIC.id)
+    }
+
+    fun equipMoleSkin(skin: com.example.model.MoleSkin): Boolean {
+        if (isMoleSkinUnlocked(skin.id)) {
+            prefs.edit().putString(KEY_EQUIPPED_MOLE_SKIN, skin.id).apply()
+            return true
+        }
+        return false
+    }
+
+    fun purchaseMoleSkin(skin: com.example.model.MoleSkin): Boolean {
+        if (isMoleSkinUnlocked(skin.id)) {
+            equipMoleSkin(skin)
+            return true
+        }
+        if (spendCoins(skin.costCoins)) {
+            val updated = getUnlockedMoleSkins().toMutableSet()
+            updated.add(skin.id)
+            prefs.edit()
+                .putStringSet(KEY_UNLOCKED_MOLE_SKINS, updated)
+                .putString(KEY_EQUIPPED_MOLE_SKIN, skin.id)
+                .apply()
+            return true
+        }
+        return false
+    }
+
+    fun canAffordMoleSkin(skin: com.example.model.MoleSkin): Boolean {
+        return getCoins() >= skin.costCoins
+    }
+
+    fun setCoins(coins: Int) {
+        prefs.edit().putInt(KEY_COINS, coins.coerceAtLeast(0)).apply()
+    }
+
+    fun setPowerUpInventory(wildCards: Int, undoTokens: Int, peekTokens: Int) {
+        prefs.edit()
+            .putInt(KEY_WILD_CARDS, wildCards.coerceAtLeast(0))
+            .putInt(KEY_UNDO_TOKENS, undoTokens.coerceAtLeast(0))
+            .putInt(KEY_PEEK_TOKENS, peekTokens.coerceAtLeast(0))
+            .apply()
+    }
+
+    fun setEquippedDeckById(deckId: String): com.example.model.CardDeckTheme {
+        val validDeck = com.example.model.CardDeckTheme.entries.firstOrNull { it.id == deckId }
+            ?: com.example.model.CardDeckTheme.WOODLAND_NATURAL
+        val resolved = if (isDeckUnlocked(validDeck.id)) validDeck else com.example.model.CardDeckTheme.WOODLAND_NATURAL
+        prefs.edit().putString(KEY_EQUIPPED_DECK, resolved.id).apply()
+        return resolved
+    }
+
+    fun setUnlockedDecks(deckIds: Set<String>) {
+        val validIds = com.example.model.CardDeckTheme.entries.map { it.id }.toSet()
+        val sanitized = HashSet(
+            deckIds.filter { it in validIds } + com.example.model.CardDeckTheme.WOODLAND_NATURAL.id
+        )
+        prefs.edit().putStringSet(KEY_UNLOCKED_DECKS, sanitized).apply()
+    }
+
+    fun mergeUnlockedDecks(cloudDeckIds: Set<String>): Set<String> {
+        val validIds = com.example.model.CardDeckTheme.entries.map { it.id }.toSet()
+        val merged = HashSet(
+            (getUnlockedDecks() + cloudDeckIds.filter { it in validIds } + com.example.model.CardDeckTheme.WOODLAND_NATURAL.id)
+        )
+        prefs.edit().putStringSet(KEY_UNLOCKED_DECKS, merged).apply()
+        return merged.toSet()
+    }
+
+    fun setEquippedMoleSkinById(skinId: String): com.example.model.MoleSkin {
+        val validSkin = com.example.model.MoleSkin.fromId(skinId)
+        val resolved = if (isMoleSkinUnlocked(validSkin.id)) validSkin else com.example.model.MoleSkin.CLASSIC
+        prefs.edit().putString(KEY_EQUIPPED_MOLE_SKIN, resolved.id).apply()
+        return resolved
+    }
+
+    fun setUnlockedMoleSkins(skinIds: Set<String>) {
+        val validIds = com.example.model.MoleSkin.entries.map { it.id }.toSet()
+        val sanitized = HashSet(
+            skinIds.filter { it in validIds } + com.example.model.MoleSkin.CLASSIC.id
+        )
+        prefs.edit().putStringSet(KEY_UNLOCKED_MOLE_SKINS, sanitized).apply()
+    }
+
+    fun mergeUnlockedMoleSkins(cloudSkinIds: Set<String>): Set<String> {
+        val validIds = com.example.model.MoleSkin.entries.map { it.id }.toSet()
+        val merged = HashSet(
+            (getUnlockedMoleSkins() + cloudSkinIds.filter { it in validIds } + com.example.model.MoleSkin.CLASSIC.id)
+        )
+        prefs.edit().putStringSet(KEY_UNLOCKED_MOLE_SKINS, merged).apply()
+        return merged.toSet()
+    }
+
+    fun deliverMicrotransactionPack(pack: com.example.model.MicrotransactionPack) {
+        if (pack.coins > 0) addCoins(pack.coins)
+        if (pack.wildCards > 0) addWildCards(pack.wildCards)
+        if (pack.undoTokens > 0) addUndoTokens(pack.undoTokens)
+        if (pack.peekTokens > 0) addPeekTokens(pack.peekTokens)
+        if (pack.unlocksAllDecks) {
+            unlockAllDecks()
+        }
+    }
+
+    fun resetToDefaults() {
         prefs.edit()
             .putInt(KEY_COINS, DEFAULT_STARTING_COINS)
             .putInt(KEY_WILD_CARDS, DEFAULT_STARTING_WILDS)
             .putInt(KEY_UNDO_TOKENS, DEFAULT_STARTING_UNDOS)
             .putInt(KEY_PEEK_TOKENS, DEFAULT_STARTING_PEEKS)
+            .putStringSet(KEY_UNLOCKED_DECKS, HashSet(setOf(com.example.model.CardDeckTheme.WOODLAND_NATURAL.id)))
+            .putString(KEY_EQUIPPED_DECK, com.example.model.CardDeckTheme.WOODLAND_NATURAL.id)
+            .putStringSet(KEY_UNLOCKED_MOLE_SKINS, HashSet(setOf(com.example.model.MoleSkin.CLASSIC.id)))
+            .putString(KEY_EQUIPPED_MOLE_SKIN, com.example.model.MoleSkin.CLASSIC.id)
             .apply()
+    }
+
+    fun resetInventoryForTesting() {
+        resetToDefaults()
     }
 }

@@ -33,7 +33,7 @@ enum class BossStage(
         title = "Ruler of the Tri-Peaks",
         maxHp = 5000,
         avatarEmoji = "👑",
-        abilityDescription = "Royal Earth-Stomp: stun the King before attack charges!",
+        abilityDescription = "Royal Scepter: Earth-Shuffle & Pillar Locks with danger telegraphs!",
         chargeDurationSec = 10
     );
 
@@ -51,6 +51,30 @@ enum class BossAttackState {
     STUNNED
 }
 
+enum class MoleKingAttackType(val displayName: String, val badge: String) {
+    NONE("None", ""),
+    SHUFFLE_NEARBY("Royal Earth-Shuffle", "🌪️ SHUFFLE"),
+    LOCK_COLUMN("Royal Scepter Pillar Lock", "🔒 LOCK PILLAR")
+}
+
+enum class MoleKingSpritePhase {
+    IDLE,
+    TELEGRAPH_WINDUP,
+    ATTACK_SLAM,
+    STUNNED
+}
+
+data class MoleKingTelegraph(
+    val attackType: MoleKingAttackType = MoleKingAttackType.NONE,
+    val targetCardIndices: List<Int> = emptyList(),
+    val targetColumn: Int = -1,
+    val remainingSeconds: Int = 0,
+    val warningTitle: String = "",
+    val warningDescription: String = ""
+) {
+    val isActive: Boolean get() = remainingSeconds > 0 && attackType != MoleKingAttackType.NONE
+}
+
 data class BossState(
     val stage: BossStage = BossStage.CAPTAIN_CLAWS,
     val currentHp: Int = BossStage.CAPTAIN_CLAWS.maxHp,
@@ -59,11 +83,17 @@ data class BossState(
     val attackState: BossAttackState = BossAttackState.CHARGING,
     val isRageActive: Boolean = false,
     val stunRemainingSec: Int = 0,
-    val isDefeated: Boolean = false
+    val isDefeated: Boolean = false,
+    val activeTelegraph: MoleKingTelegraph = MoleKingTelegraph(),
+    val spritePhase: MoleKingSpritePhase = MoleKingSpritePhase.IDLE,
+    val lockedCardsCount: Int = 0
 ) {
     val hpPercent: Float
         get() = if (maxHp > 0) (currentHp.toFloat() / maxHp).coerceIn(0f, 1f) else 0f
 
     val isKing: Boolean
         get() = stage == BossStage.KING_DIGSBY
+
+    val isFrenzyActive: Boolean
+        get() = isRageActive || (hpPercent <= 0.5f && currentHp > 0)
 }

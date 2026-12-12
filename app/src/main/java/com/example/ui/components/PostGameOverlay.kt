@@ -9,6 +9,8 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -38,7 +40,10 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import com.example.model.GameMode
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -103,10 +108,22 @@ fun PostGameOverlay(
     maxLives: Int,
     maxStreak: Int,
     molesWhacked: Int,
+    currentGameMode: GameMode = GameMode.CLASSIC,
+    onSelectGameMode: ((GameMode) -> Unit)? = null,
+    onPlayAgainInMode: ((GameMode) -> Unit)? = null,
     onPlayAgain: () -> Unit,
     onViewLeaderboard: (() -> Unit)? = null,
-    onChangeDifficulty: (() -> Unit)? = null
+    onChangeDifficulty: (() -> Unit)? = null,
+    onPlayVictoryFanfare: (() -> Unit)? = null,
+    onWatchAdForRevive: (() -> Unit)? = null,
+    onViewVictoryRecap: (() -> Unit)? = null,
+    onViewSessionReport: (() -> Unit)? = null,
+    activeFriendChallenge: com.example.model.firebase.FriendChallenge? = null,
+    onChallengeFriend: (() -> Unit)? = null,
+    is3DGraphicsEnabled: Boolean = true
 ) {
+    var selectedMode by remember(currentGameMode) { mutableStateOf(currentGameMode) }
+
     val starsEarned = remember(isVictory, timeRemaining, totalTimeLimit, molesWhacked) {
         calculateStarsEarned(isVictory, timeRemaining, totalTimeLimit, molesWhacked)
     }
@@ -117,6 +134,12 @@ fun PostGameOverlay(
     val star1Scale = remember { Animatable(0f) }
     val star2Scale = remember { Animatable(0f) }
     val star3Scale = remember { Animatable(0f) }
+
+    LaunchedEffect(isVictory) {
+        if (isVictory) {
+            onPlayVictoryFanfare?.invoke()
+        }
+    }
 
     LaunchedEffect(starsEarned) {
         delay(150)
@@ -184,38 +207,48 @@ fun PostGameOverlay(
                 .padding(20.dp)
                 .testTag("post_game_overlay")
         ) {
+            // Cascading celebratory confetti shower on victory
+            if (isVictory) {
+                VictoryConfettiShower(modifier = Modifier.matchParentSize())
+            }
+
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
                     .verticalScroll(rememberScrollState()),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                // 1. Header Icon & Outcome Banner
-                Box(
-                    modifier = Modifier
-                        .size(64.dp)
-                        .clip(CircleShape)
-                        .background(
-                            if (isVictory) GoldAccent.copy(alpha = 0.2f)
-                            else Color(0x33FF5252)
-                        )
-                        .border(
-                            1.5.dp,
-                            if (isVictory) GoldAccent else Color(0xFFFF5252),
-                            CircleShape
-                        )
-                        .scale(heroPulse),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text(
-                        text = when {
-                            isVictory -> "👑"
-                            isTimeUp -> "⏱️"
-                            isOutOfLives -> "💔"
-                            else -> "🔨"
-                        },
-                        fontSize = 32.sp
+                // 1. Header Icon & Outcome Banner (Dancing Mole King on Victory!)
+                if (isVictory) {
+                    DancingMoleKingView(
+                        modifier = Modifier
+                            .size(110.dp)
+                            .padding(bottom = 2.dp),
+                        is3DGraphicsEnabled = is3DGraphicsEnabled
                     )
+                } else {
+                    Box(
+                        modifier = Modifier
+                            .size(64.dp)
+                            .clip(CircleShape)
+                            .background(Color(0x33FF5252))
+                            .border(
+                                1.5.dp,
+                                Color(0xFFFF5252),
+                                CircleShape
+                            )
+                            .scale(heroPulse),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = when {
+                                isTimeUp -> "⏱️"
+                                isOutOfLives -> "💔"
+                                else -> "🔨"
+                            },
+                            fontSize = 32.sp
+                        )
+                    }
                 }
 
                 Spacer(modifier = Modifier.height(10.dp))
@@ -391,6 +424,29 @@ fun PostGameOverlay(
                                 fontSize = 11.sp
                             )
                         }
+
+                        if (activeFriendChallenge != null) {
+                            Spacer(modifier = Modifier.height(6.dp))
+                            val beatTarget = score >= activeFriendChallenge.targetScore.toInt()
+                            Box(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .background(if (beatTarget) Color(0xFF00E676) else Color(0xFF1976D2))
+                                    .padding(horizontal = 8.dp, vertical = 3.dp)
+                                    .testTag("post_game_friend_duel_banner")
+                            ) {
+                                Text(
+                                    text = if (beatTarget) {
+                                        "⚔️ BEAT ${activeFriendChallenge.creatorName.uppercase()} (${activeFriendChallenge.targetScore} PTS)!"
+                                    } else {
+                                        "⚔️ DUEL TARGET: ${activeFriendChallenge.targetScore} PTS (${activeFriendChallenge.challengeCode})"
+                                    },
+                                    color = if (beatTarget) BurrowDirtDark else Color.White,
+                                    fontSize = 10.sp,
+                                    fontWeight = FontWeight.Black
+                                )
+                            }
+                        }
                     }
                 }
 
@@ -429,11 +485,281 @@ fun PostGameOverlay(
                     }
                 }
 
-                Spacer(modifier = Modifier.height(16.dp))
+                Spacer(modifier = Modifier.height(14.dp))
 
-                // 5. Action Buttons (Play Again & Leaderboard)
+                // 5. Game Mode Selector Section (Prominent Cards on Victory, Compact Chips on Game Over)
+                if (isVictory) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(18.dp))
+                            .background(
+                                Brush.verticalGradient(
+                                    listOf(
+                                        Color(0xFF13361E),
+                                        Color(0xFF0D2414),
+                                        BurrowHole
+                                    )
+                                )
+                            )
+                            .border(1.5.dp, GoldAccent, RoundedCornerShape(18.dp))
+                            .padding(14.dp)
+                            .testTag("victory_mode_selection_section")
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text("🏆", fontSize = 18.sp)
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text(
+                                    text = "NEXT ADVENTURE MODE",
+                                    color = GoldAccent,
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Black,
+                                    letterSpacing = 1.sp
+                                )
+                            }
+                            Box(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .background(GoldAccent)
+                                    .padding(horizontal = 6.dp, vertical = 2.dp)
+                            ) {
+                                Text(
+                                    text = "VICTORY 🌟",
+                                    color = BurrowDirtDark,
+                                    fontSize = 9.sp,
+                                    fontWeight = FontWeight.Black
+                                )
+                            }
+                        }
+
+                        Spacer(modifier = Modifier.height(10.dp))
+
+                        // Prominent horizontal scroll of distinct mode cards
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            GameMode.values().forEach { mode ->
+                                val isSelected = (mode == selectedMode)
+                                val (badge, icon) = when (mode) {
+                                    GameMode.CLASSIC -> Pair("SOLITAIRE", "🏔️")
+                                    GameMode.DAILY_CHALLENGE -> Pair("TROPHY 🏆", "📅")
+                                    GameMode.ARCADE_RUSH -> Pair("SPEED ⚡", "⚡")
+                                    GameMode.BURROW_BLAST -> Pair("CHAOS 💣", "💣")
+                                    GameMode.BOSS_RUSH -> Pair("EPIC BOSS", "👑")
+                                }
+
+                                Box(
+                                    modifier = Modifier
+                                        .width(135.dp)
+                                        .clip(RoundedCornerShape(14.dp))
+                                        .background(
+                                            if (isSelected) Brush.verticalGradient(listOf(Color(0xFF2E7D32), Color(0xFF1B5E20)))
+                                            else Brush.verticalGradient(listOf(Color(0x33000000), Color(0x66000000)))
+                                        )
+                                        .border(
+                                            width = if (isSelected) 2.dp else 1.dp,
+                                            color = if (isSelected) GoldAccent else Color(0x33FFFFFF),
+                                            shape = RoundedCornerShape(14.dp)
+                                        )
+                                        .clickable {
+                                            selectedMode = mode
+                                            onSelectGameMode?.invoke(mode)
+                                        }
+                                        .padding(10.dp)
+                                        .testTag("victory_mode_card_${mode.name.lowercase()}"),
+                                    contentAlignment = Alignment.TopStart
+                                ) {
+                                    Column {
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            horizontalArrangement = Arrangement.SpaceBetween,
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            Text(text = icon, fontSize = 22.sp)
+                                            Box(
+                                                modifier = Modifier
+                                                    .clip(RoundedCornerShape(6.dp))
+                                                    .background(if (isSelected) GoldAccent else Color(0x44FFFFFF))
+                                                .padding(horizontal = 4.dp, vertical = 2.dp)
+                                            ) {
+                                                Text(
+                                                    text = badge,
+                                                    color = if (isSelected) BurrowDirtDark else Color.White,
+                                                    fontSize = 8.sp,
+                                                    fontWeight = FontWeight.Black
+                                                )
+                                            }
+                                        }
+
+                                        Spacer(modifier = Modifier.height(6.dp))
+
+                                        Text(
+                                            text = mode.title,
+                                            color = if (isSelected) GoldAccent else Color.White,
+                                            fontSize = 12.sp,
+                                            fontWeight = FontWeight.Black
+                                        )
+
+                                        Spacer(modifier = Modifier.height(3.dp))
+
+                                        Text(
+                                            text = mode.description,
+                                            color = if (isSelected) Color(0xFFC8E6C9) else Color.LightGray,
+                                            fontSize = 9.sp,
+                                            maxLines = 2,
+                                            lineHeight = 11.sp
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                } else {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(16.dp))
+                            .background(Color(0x33000000))
+                            .border(1.dp, GoldAccent.copy(alpha = 0.35f), RoundedCornerShape(16.dp))
+                            .padding(12.dp)
+                            .testTag("end_game_mode_selection_section")
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Text(
+                                text = "🎮 SELECT NEXT GAME MODE",
+                                color = GoldAccent,
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold,
+                                letterSpacing = 0.8.sp
+                            )
+                            Text(
+                                text = selectedMode.title,
+                                color = Color(0xFFA5D6A7),
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                        }
+
+                        Spacer(modifier = Modifier.height(8.dp))
+
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            GameMode.values().forEach { mode ->
+                                val isSelected = (mode == selectedMode)
+                                val chipIcon = when (mode) {
+                                    GameMode.CLASSIC -> "🏔️"
+                                    GameMode.DAILY_CHALLENGE -> "📅"
+                                    GameMode.ARCADE_RUSH -> "⚡"
+                                    GameMode.BURROW_BLAST -> "💣"
+                                    GameMode.BOSS_RUSH -> "👑"
+                                }
+
+                                Box(
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(12.dp))
+                                        .background(
+                                            if (isSelected) GoldAccent
+                                            else Color(0x33FFFFFF)
+                                        )
+                                        .border(
+                                            width = if (isSelected) 1.5.dp else 1.dp,
+                                            color = if (isSelected) GoldGlow else Color(0x44FFFFFF),
+                                            shape = RoundedCornerShape(12.dp)
+                                        )
+                                        .clickable {
+                                            selectedMode = mode
+                                            onSelectGameMode?.invoke(mode)
+                                        }
+                                        .padding(horizontal = 12.dp, vertical = 8.dp)
+                                        .testTag("end_game_mode_chip_${mode.name.lowercase()}"),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(5.dp)
+                                    ) {
+                                        Text(text = chipIcon, fontSize = 13.sp)
+                                        Text(
+                                            text = mode.title,
+                                            color = if (isSelected) BurrowDirtDark else Color.White,
+                                            fontSize = 12.sp,
+                                            fontWeight = if (isSelected) FontWeight.Black else FontWeight.Medium
+                                        )
+                                    }
+                                }
+                            }
+                        }
+
+                        Spacer(modifier = Modifier.height(6.dp))
+
+                        Text(
+                            text = selectedMode.description,
+                            color = Color.White.copy(alpha = 0.75f),
+                            fontSize = 10.sp,
+                            textAlign = TextAlign.Start,
+                            modifier = Modifier.padding(horizontal = 2.dp)
+                        )
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(14.dp))
+
+                // 6. Action Buttons (Play Again & Leaderboard)
+                // Second Chance Revive with Rewarded Ad
+                if (!isVictory && isOutOfLives && onWatchAdForRevive != null) {
+                    Button(
+                        onClick = onWatchAdForRevive,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(50.dp)
+                            .testTag("second_chance_revive_button"),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = Color(0xFFFF5252),
+                            contentColor = Color.White
+                        ),
+                        shape = RoundedCornerShape(14.dp)
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.Center
+                        ) {
+                            Text("❤️", fontSize = 18.sp)
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(
+                                text = "WATCH AD FOR +1 LIFE (REVIVE) 📺",
+                                fontSize = 13.5.sp,
+                                fontWeight = FontWeight.Black,
+                                color = Color.White
+                            )
+                        }
+                    }
+                    Spacer(modifier = Modifier.height(10.dp))
+                }
+
                 Button(
-                    onClick = onPlayAgain,
+                    onClick = {
+                        if (onPlayAgainInMode != null) {
+                            onPlayAgainInMode(selectedMode)
+                        } else {
+                            onPlayAgain()
+                        }
+                    },
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(50.dp)
@@ -456,8 +782,8 @@ fun PostGameOverlay(
                         )
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(
-                            text = "PLAY AGAIN 🚀",
-                            fontSize = 16.sp,
+                            text = "PLAY AGAIN (${selectedMode.title.uppercase()}) 🚀",
+                            fontSize = 15.sp,
                             fontWeight = FontWeight.Black
                         )
                     }
@@ -469,7 +795,7 @@ fun PostGameOverlay(
                         onClick = onViewLeaderboard,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(46.dp)
+                            .height(48.dp)
                             .testTag("view_high_scores_button"),
                         shape = RoundedCornerShape(14.dp),
                         border = androidx.compose.foundation.BorderStroke(1.dp, GoldAccent),
@@ -489,6 +815,66 @@ fun PostGameOverlay(
                                 fontWeight = FontWeight.Bold
                             )
                         }
+                    }
+                }
+
+                if (isVictory && onViewVictoryRecap != null) {
+                    Spacer(modifier = Modifier.height(6.dp))
+                    OutlinedButton(
+                        onClick = onViewVictoryRecap,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(48.dp)
+                            .testTag("reopen_victory_recap_button"),
+                        shape = RoundedCornerShape(14.dp),
+                        border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF69F0AE)),
+                        colors = ButtonDefaults.outlinedButtonColors(contentColor = Color(0xFF69F0AE))
+                    ) {
+                        Text(
+                            text = "VICTORY RECAP vs PERSONAL BEST 🏆",
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                }
+
+                if (onChallengeFriend != null) {
+                    Spacer(modifier = Modifier.height(6.dp))
+                    OutlinedButton(
+                        onClick = onChallengeFriend,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(48.dp)
+                            .testTag("post_game_challenge_friend_button"),
+                        shape = RoundedCornerShape(14.dp),
+                        border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF80D8FF)),
+                        colors = ButtonDefaults.outlinedButtonColors(contentColor = Color(0xFF80D8FF))
+                    ) {
+                        Text(
+                            text = "⚔️ CHALLENGE A FRIEND (SHARE LINK)",
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Black
+                        )
+                    }
+                }
+
+                if (onViewSessionReport != null) {
+                    Spacer(modifier = Modifier.height(6.dp))
+                    OutlinedButton(
+                        onClick = onViewSessionReport,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(48.dp)
+                            .testTag("reopen_session_report_button"),
+                        shape = RoundedCornerShape(14.dp),
+                        border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF40C4FF)),
+                        colors = ButtonDefaults.outlinedButtonColors(contentColor = Color(0xFF40C4FF))
+                    ) {
+                        Text(
+                            text = "VIEW SESSION REPORT 📊",
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Bold
+                        )
                     }
                 }
 
